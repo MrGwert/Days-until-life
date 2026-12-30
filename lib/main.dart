@@ -685,7 +685,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Center(
                   child: Transform.translate(
-                    offset: const Offset(0, -80),
+                    offset: const Offset(0, -115),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
