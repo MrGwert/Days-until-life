@@ -30,9 +30,8 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   bool _animations = true;
 
   ThemeData get _themeData {
-    final brightness = _theme == AppTheme.dark
-        ? Brightness.dark
-        : Brightness.light;
+    final brightness =
+        _theme == AppTheme.dark ? Brightness.dark : Brightness.light;
     final seed = switch (_theme) {
       AppTheme.light => const Color(0xFF477A62),
       AppTheme.dark => const Color(0xFF8CBFA5),
@@ -57,10 +56,10 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
         _ => null,
       },
       textTheme: Typography.material2021().black.apply(
-        fontSizeFactor: _fontScale,
-        bodyColor: scheme.onSurface,
-        displayColor: scheme.onSurface,
-      ),
+            fontSizeFactor: _fontScale,
+            bodyColor: scheme.onSurface,
+            displayColor: scheme.onSurface,
+          ),
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
@@ -72,12 +71,11 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Пенсия ближе!',
+      title: 'Дней до пенсии',
       debugShowCheckedModeBanner: false,
       theme: _themeData,
       home: HomeScreen(
         theme: _theme,
-        animations: _animations,
         onOpenSettings: _showSettings,
       ),
     );
@@ -91,7 +89,10 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => Padding(
           padding: EdgeInsets.fromLTRB(
-            24, 8, 24, 24 + MediaQuery.viewInsetsOf(context).bottom,
+            24,
+            8,
+            24,
+            24 + MediaQuery.viewInsetsOf(context).bottom,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -158,13 +159,11 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     required this.theme,
-    required this.animations,
     required this.onOpenSettings,
     super.key,
   });
 
   final AppTheme theme;
-  final bool animations;
   final VoidCallback onOpenSettings;
 
   @override
@@ -222,12 +221,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final numberColor = _isMatrix ? const Color(0xFF00E65C) : colors.primary;
+    final numberColor =
+        _isMatrix ? const Color(0xFF00E65C) : colors.primary;
 
     return Scaffold(
       drawer: _buildDrawer(context),
       appBar: AppBar(
-        title: const Text('Пенсия ближе!'),
+        title: const SizedBox.shrink(),
         leading: Builder(
           builder: (context) => IconButton(
             tooltip: 'Открыть меню',
@@ -247,9 +247,11 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight - 42),
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 30).clamp(0, double.infinity),
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -259,41 +261,28 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text(
                         'Дней до пенсии',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '900',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                              fontSize: 88,
-                              height: 1.12,
-                              fontWeight: FontWeight.w800,
-                              color: numberColor,
-                              decoration: TextDecoration.underline,
-                              decorationThickness: 3,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.displayLarge?.copyWith(
+                                  fontSize: 88,
+                                  height: 1.12,
+                                  fontWeight: FontWeight.w800,
+                                  color: numberColor,
+                                  decoration: TextDecoration.underline,
+                                  decorationThickness: 3,
+                                ),
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Каждый день приближает к новому этапу жизни',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                      const SizedBox(height: 26),
-                      _buildJokeCard(context),
                     ],
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Предварительный макет: дата и счётчик пока демонстрационные',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                  ),
+                  _buildJokeCard(context),
                 ],
               ),
             ),
@@ -346,34 +335,14 @@ class _HomeScreenState extends State<HomeScreen> {
             onLongPress: _copyJoke,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-              child: Column(
-                children: [
-                  Text(
-                    _jokes[_jokeIndex],
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          height: 1.45,
-                        ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.touch_app,
-                          size: 18, color: colors.primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Нажмите — открыть · Удерживайте — копировать',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: colors.primary,
-                            ),
-                      ),
-                    ],
-                  ),
-                ],
+              child: Text(
+                _jokes[_jokeIndex],
+                textAlign: TextAlign.center,
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      height: 1.45,
+                    ),
               ),
             ),
           ),
@@ -406,7 +375,11 @@ class _HomeScreenState extends State<HomeScreen> {
           'О приложении',
         ];
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Раздел «${names[index]}» будет добавлен следующим этапом')),
+          SnackBar(
+            content: Text(
+              'Раздел «${names[index]}» будет добавлен следующим этапом',
+            ),
+          ),
         );
       },
       children: [
