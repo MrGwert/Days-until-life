@@ -745,6 +745,8 @@ class _HomeScreenState extends State<HomeScreen>
   static const _likedKey = 'jokes_liked_v1';
   static const _historyKey = 'jokes_history_v1';
   static const _shownKey = 'jokes_shown_cycle_v1';
+  static const _currentKey = 'jokes_current_index_v1';
+  static const _initializedKey = 'jokes_initialized_v1';
 
   @override
   void initState() {
@@ -762,18 +764,24 @@ class _HomeScreenState extends State<HomeScreen>
       _history
         ..clear()
         ..addAll(prefs.getStringList(_historyKey) ?? const []);
+      _jokeIndex = (prefs.getInt(_currentKey) ?? 0).clamp(0, _jokes.length - 1);
       _shownInCycle
         ..clear()
         ..addAll((prefs.getStringList(_shownKey) ?? const [])
             .map(int.tryParse).whereType<int>());
-      if (_shownInCycle.isEmpty) _shownInCycle.add(0);
-      if (_history.isEmpty) _history.add(_jokes[_jokeIndex]);
+      if (_shownInCycle.isEmpty) _shownInCycle.add(_jokeIndex);
+      if (!(prefs.getBool(_initializedKey) ?? false)) {
+        _history.add(_jokes[_jokeIndex]);
+        prefs.setBool(_initializedKey, true);
+      }
     });
     await _saveJokeData();
   }
 
   Future<void> _saveJokeData() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_currentKey, _jokeIndex);
+    await prefs.setBool(_initializedKey, true);
     await prefs.setStringList(_likedKey, _liked.toList());
     await prefs.setStringList(_historyKey, _history);
     await prefs.setStringList(
