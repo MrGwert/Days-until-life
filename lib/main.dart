@@ -9,6 +9,7 @@ import 'data/pension_profile.dart';
 import 'data/pension_profile_storage.dart';
 import 'data/joke.dart';
 import 'data/joke_repository.dart';
+import 'services/notification_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +57,16 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
         _profile = profile;
         _profileLoaded = true;
       });
+      if (profile != null) {
+        try {
+          await NotificationService.instance.initialize();
+          if (await NotificationService.instance.areNotificationsEnabled()) {
+            await NotificationService.instance.scheduleDailyReminder(profile);
+          }
+        } catch (_) {
+          // Ошибка уведомлений не должна мешать запуску приложения.
+        }
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _profileLoaded = true);
@@ -64,6 +75,22 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
 
   Future<void> _saveProfile(PensionProfile profile) async {
     await _profileStorage.save(profile);
+    try {
+      await NotificationService.instance.initialize();
+      var notificationsEnabled =
+          await NotificationService.instance.areNotificationsEnabled();
+      if (!notificationsEnabled) {
+        notificationsEnabled =
+            await NotificationService.instance.requestPermission();
+      }
+      if (notificationsEnabled) {
+        await NotificationService.instance.scheduleDailyReminder(profile);
+      } else {
+        await NotificationService.instance.cancelDailyReminder();
+      }
+    } catch (_) {
+      // Сохранение профиля остаётся успешным, даже если уведомления недоступны.
+    }
     if (!mounted) return;
     setState(() => _profile = profile);
   }
