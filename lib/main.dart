@@ -462,6 +462,10 @@ class _PensionProfileScreenState extends State<PensionProfileScreen> {
         helpText: 'Во сколько присылать ежедневное напоминание?',
         cancelText: 'Отмена',
         confirmText: 'Выбрать время',
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!,
+        ),
       );
       if (notificationTime == null) return;
       _notificationTime = notificationTime;
@@ -488,7 +492,7 @@ class _PensionProfileScreenState extends State<PensionProfileScreen> {
               Text('Дата рождения: ${_dateLabel(_birthDate)}'),
               Text('Пол: ${_gender == PensionGender.male ? 'Мужчина' : 'Женщина'}'),
               Text('Дата пенсии: ${_dateLabel(_effectivePensionDate)}'),
-              Text('Ежедневное уведомление: ${_notificationTime.format(context)}'),
+              Text('Ежедневное уведомление: ${_notificationTime.hour.toString().padLeft(2, '0')}:${_notificationTime.minute.toString().padLeft(2, '0')}'),
               const SizedBox(height: 12),
               const Text('Расчёт пенсионной даты предварительный. Право на пенсию зависит также от стажа и ИПК.'),
             ],
