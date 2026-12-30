@@ -250,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - 30).clamp(0, double.infinity),
+                minHeight: (constraints.maxHeight - 30).clamp(0.0, double.infinity).toDouble(),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
