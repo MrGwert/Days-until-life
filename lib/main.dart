@@ -138,7 +138,6 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
                   profile: _profile!,
                   theme: _theme,
                   onOpenSettings: _showSettings,
-                  onEditProfile: _openProfileEditor,
                 ),
     );
   }
@@ -581,14 +580,12 @@ class HomeScreen extends StatefulWidget {
     required this.profile,
     required this.theme,
     required this.onOpenSettings,
-    required this.onEditProfile,
     super.key,
   });
 
   final PensionProfile profile;
   final AppTheme theme;
   final VoidCallback onOpenSettings;
-  final VoidCallback onEditProfile;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
