@@ -246,26 +246,33 @@ class PensionProfileScreen extends StatefulWidget {
 }
 
 class _PensionProfileScreenState extends State<PensionProfileScreen> {
-  late PensionMode _mode;
+  PensionMode _mode = PensionMode.waiting;
   DateTime? _birthDate;
   PensionGender? _gender;
   DateTime? _pensionDate;
   bool _customPensionDate = false;
-  bool _saving = false;
-  String? _error;
+  TimeOfDay _notificationTime = const TimeOfDay(hour: 9, minute: 0);
+  bool _working = false;
+  String? _message;
 
   @override
   void initState() {
     super.initState();
     final profile = widget.initialProfile;
-    _mode = profile?.mode ?? PensionMode.waiting;
-    _birthDate = profile?.birthDate;
-    _gender = profile?.gender;
-    _pensionDate = profile?.pensionDate;
-    _customPensionDate = profile?.customPensionDate ?? false;
-    if (_mode == PensionMode.retired && _pensionDate == null) {
-      _pensionDate = DateTime.now();
+    if (profile != null) {
+      _mode = profile.mode;
+      _birthDate = profile.birthDate;
+      _gender = profile.gender;
+      _pensionDate = profile.pensionDate;
+      _customPensionDate = profile.customPensionDate;
+      _notificationTime = TimeOfDay(
+        hour: profile.notificationHour,
+        minute: profile.notificationMinute,
+      );
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _runQuestionnaire();
+    });
   }
 
   DateTime? get _calculatedDate {
@@ -273,301 +280,282 @@ class _PensionProfileScreenState extends State<PensionProfileScreen> {
     return PensionCalculator.generalRetirementDate(_birthDate!, _gender!);
   }
 
-  DateTime? get _displayedPensionDate {
-    if (_mode == PensionMode.waiting && !_customPensionDate) {
-      return _calculatedDate;
-    }
-    return _pensionDate;
+  DateTime? get _effectivePensionDate =>
+      _mode == PensionMode.waiting && !_customPensionDate
+          ? _calculatedDate
+          : _pensionDate;
+
+  String _dateLabel(DateTime? date) {
+    if (date == null) return 'Не выбрана';
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
   }
 
-  void _selectMode(PensionMode mode) {
-    setState(() {
-      _mode = mode;
-      _error = null;
-      if (mode == PensionMode.waiting) {
-        _customPensionDate = false;
-        _pensionDate = _calculatedDate;
-      } else {
-        if (widget.initialProfile?.mode == PensionMode.retired) {
-          _pensionDate = widget.initialProfile!.pensionDate;
-        } else {
-          _pensionDate = DateTime.now();
-        }
-      }
-    });
-  }
-
-  Future<void> _pickBirthDate() async {
-    final today = DateTime.now();
-    final selected = await showDatePicker(
+  Future<T?> _question<T>({
+    required String title,
+    required String description,
+    required Widget content,
+    required String confirmLabel,
+    T? initialValue,
+  }) {
+    return showDialog<T>(
       context: context,
-      initialDate: _birthDate ?? DateTime(today.year - 60, today.month, today.day),
-      firstDate: DateTime(1900),
-      lastDate: today,
-      helpText: 'Дата рождения',
-      cancelText: 'Отмена',
-      confirmText: 'Выбрать',
-    );
-    if (selected == null) return;
-    setState(() {
-      _birthDate = selected;
-      if (_mode == PensionMode.waiting && !_customPensionDate) {
-        _pensionDate = _calculatedDate;
-      }
-      _error = null;
-    });
-  }
-
-  Future<void> _pickPensionDate() async {
-    final today = DateTime.now();
-    final firstDate = DateTime(1900);
-    final lastDate =
-        _mode == PensionMode.retired ? today : DateTime(2100, 12, 31);
-    var initialDate = _displayedPensionDate ?? today;
-    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
-    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
-
-    final selected = await showDatePicker(
-      context: context,
-      initialDate: initialDate,
-      firstDate: firstDate,
-      lastDate: lastDate,
-      helpText: _mode == PensionMode.retired
-          ? 'Фактическая дата выхода на пенсию'
-          : 'Ожидаемая дата выхода на пенсию',
-      cancelText: 'Отмена',
-      confirmText: 'Выбрать',
-    );
-    if (selected == null) return;
-    setState(() {
-      _pensionDate = selected;
-      _customPensionDate = _mode == PensionMode.waiting;
-      _error = null;
-    });
-  }
-
-  void _resetToCalculatedDate() {
-    setState(() {
-      _customPensionDate = false;
-      _pensionDate = _calculatedDate;
-      _error = null;
-    });
-  }
-
-  String _formatDate(DateTime? date) {
-    if (date == null) return 'Сначала укажите дату рождения и пол';
-    return '${date.day.toString().padLeft(2, '0')}.'
-        '${date.month.toString().padLeft(2, '0')}.'
-        '${date.year}';
-  }
-
-  Future<void> _save() async {
-    final birthDate = _birthDate;
-    final gender = _gender;
-    final pensionDate = _displayedPensionDate;
-
-    if (birthDate == null || gender == null || pensionDate == null) {
-      setState(() => _error = 'Укажите дату рождения и выберите пол.');
-      return;
-    }
-
-    final today = DateTime.now();
-    if (_mode == PensionMode.retired && pensionDate.isAfter(today)) {
-      setState(() => _error = 'Дата выхода на пенсию не может быть в будущем.');
-      return;
-    }
-    if (pensionDate.isBefore(birthDate)) {
-      setState(() => _error = 'Дата пенсии не может быть раньше даты рождения.');
-      return;
-    }
-
-    final profile = PensionProfile(
-      mode: _mode,
-      birthDate: birthDate,
-      gender: gender,
-      pensionDate: pensionDate,
-      customPensionDate: _mode == PensionMode.waiting && _customPensionDate,
-    );
-
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await widget.onSave(profile);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'Не удалось сохранить данные. Попробуйте ещё раз.');
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isEditing = widget.initialProfile != null;
-    final calculatedDate = _calculatedDate;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEditing ? 'Пенсионный профиль' : 'Настроим счётчик'),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                isEditing
-                    ? 'Здесь можно изменить данные для счётчика.'
-                    : 'Пара простых вопросов — и вместо демонстрационного числа появится ваш счётчик.',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Какой у вас сейчас этап?',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text(description),
+              const SizedBox(height: 16),
+              content,
+            ],
+          ),
+        ),
+        actions: [
+          if (widget.initialProfile != null)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Отмена'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, initialValue),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _runQuestionnaire() async {
+    if (_working) return;
+    setState(() {
+      _working = true;
+      _message = null;
+    });
+
+    try {
+      final selectedMode = await showDialog<PensionMode>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Давайте познакомимся'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('На каком этапе вы сейчас?'),
+              const SizedBox(height: 12),
               RadioListTile<PensionMode>(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Я ещё жду пенсию'),
                 value: PensionMode.waiting,
                 groupValue: _mode,
-                onChanged: (value) {
-                  if (value != null) _selectMode(value);
-                },
+                onChanged: (value) => Navigator.pop(dialogContext, value),
               ),
               RadioListTile<PensionMode>(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Я уже на пенсии'),
                 value: PensionMode.retired,
                 groupValue: _mode,
-                onChanged: (value) {
-                  if (value != null) _selectMode(value);
-                },
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Дата рождения',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _pickBirthDate,
-                icon: const Icon(Icons.calendar_today_outlined),
-                label: Text(_formatDate(_birthDate)),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Пол для предварительного расчёта пенсионного возраста',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 10,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Мужчина'),
-                    selected: _gender == PensionGender.male,
-                    onSelected: (_) {
-                      setState(() {
-                        _gender = PensionGender.male;
-                        if (_mode == PensionMode.waiting && !_customPensionDate) {
-                          _pensionDate = _calculatedDate;
-                        }
-                      });
-                    },
-                  ),
-                  ChoiceChip(
-                    label: const Text('Женщина'),
-                    selected: _gender == PensionGender.female,
-                    onSelected: (_) {
-                      setState(() {
-                        _gender = PensionGender.female;
-                        if (_mode == PensionMode.waiting && !_customPensionDate) {
-                          _pensionDate = _calculatedDate;
-                        }
-                      });
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Text(
-                _mode == PensionMode.retired
-                    ? 'Фактическая дата выхода на пенсию'
-                    : 'Предварительная дата выхода на пенсию',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _birthDate == null || _gender == null
-                    ? null
-                    : _pickPensionDate,
-                icon: const Icon(Icons.event_outlined),
-                label: Text(_formatDate(_displayedPensionDate)),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-              ),
-              if (_mode == PensionMode.waiting &&
-                  calculatedDate != null &&
-                  !_customPensionDate) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Дата рассчитана по общему возрастному графику. Нажмите на дату, чтобы изменить её.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-              if (_mode == PensionMode.waiting &&
-                  _customPensionDate &&
-                  calculatedDate != null) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _resetToCalculatedDate,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Вернуть расчётную дату'),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 18),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Text(
-                    'Расчёт справочный и учитывает только общий возраст выхода на страховую пенсию. Для назначения также нужны не менее 15 лет страхового стажа и 30 пенсионных коэффициентов (ИПК). Досрочные и льготные основания не учитываются. Точную дату и право на пенсию следует проверить в Социальном фонде России.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 18),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(isEditing ? 'Сохранить изменения' : 'Сохранить профиль'),
+                onChanged: (value) => Navigator.pop(dialogContext, value),
               ),
             ],
+          ),
+          actions: [
+            if (widget.initialProfile != null)
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Отмена'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, _mode),
+              child: const Text('Далее'),
+            ),
+          ],
+        ),
+      );
+      if (selectedMode == null) return;
+      _mode = selectedMode;
+
+      final today = DateTime.now();
+      final birthDate = await showDatePicker(
+        context: context,
+        initialDate: _birthDate ?? DateTime(today.year - 60, today.month, today.day),
+        firstDate: DateTime(1900),
+        lastDate: today,
+        helpText: 'Когда вы родились?',
+        cancelText: 'Отмена',
+        confirmText: 'Продолжить',
+      );
+      if (birthDate == null) return;
+      _birthDate = birthDate;
+
+      final selectedGender = await showDialog<PensionGender>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Выберите пол'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioListTile<PensionGender>(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Мужчина'),
+                value: PensionGender.male,
+                groupValue: _gender,
+                onChanged: (value) => Navigator.pop(dialogContext, value),
+              ),
+              RadioListTile<PensionGender>(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Женщина'),
+                value: PensionGender.female,
+                groupValue: _gender,
+                onChanged: (value) => Navigator.pop(dialogContext, value),
+              ),
+            ],
+          ),
+          actions: [
+            if (widget.initialProfile != null)
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Отмена'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, _gender),
+              child: const Text('Далее'),
+            ),
+          ],
+        ),
+      );
+      if (selectedGender == null) return;
+      _gender = selectedGender;
+
+      final calculated = _calculatedDate!;
+      final previousDate = _pensionDate ?? calculated;
+      final initialPensionDate = _mode == PensionMode.waiting && !_customPensionDate
+          ? calculated
+          : previousDate;
+      final pensionDate = await showDatePicker(
+        context: context,
+        initialDate: initialPensionDate.isAfter(DateTime(2100, 12, 31))
+            ? DateTime(2100, 12, 31)
+            : initialPensionDate,
+        firstDate: DateTime(1900),
+        lastDate: _mode == PensionMode.retired ? today : DateTime(2100, 12, 31),
+        helpText: _mode == PensionMode.retired
+            ? 'Когда вы вышли на пенсию?'
+            : 'Предварительная дата выхода на пенсию',
+        cancelText: 'Отмена',
+        confirmText: 'Продолжить',
+      );
+      if (pensionDate == null) return;
+      _pensionDate = pensionDate;
+      _customPensionDate = _mode == PensionMode.waiting &&
+          (pensionDate.year != calculated.year ||
+              pensionDate.month != calculated.month ||
+              pensionDate.day != calculated.day);
+
+      final notificationTime = await showTimePicker(
+        context: context,
+        initialTime: _notificationTime,
+        helpText: 'Во сколько присылать ежедневное напоминание?',
+        cancelText: 'Отмена',
+        confirmText: 'Выбрать время',
+      );
+      if (notificationTime == null) return;
+      _notificationTime = notificationTime;
+
+      if (_pensionDate!.isBefore(_birthDate!)) {
+        if (mounted) {
+          setState(() => _message = 'Дата пенсии не может быть раньше даты рождения. Повторите настройку.');
+        }
+        return;
+      }
+
+      if (!mounted) return;
+      final shouldSave = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Проверьте ответы'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Этап: ${_mode == PensionMode.waiting ? 'Ожидаю пенсию' : 'Уже на пенсии'}'),
+              const SizedBox(height: 8),
+              Text('Дата рождения: ${_dateLabel(_birthDate)}'),
+              Text('Пол: ${_gender == PensionGender.male ? 'Мужчина' : 'Женщина'}'),
+              Text('Дата пенсии: ${_dateLabel(_effectivePensionDate)}'),
+              Text('Ежедневное уведомление: ${_notificationTime.format(context)}'),
+              const SizedBox(height: 12),
+              const Text('Расчёт пенсионной даты предварительный. Право на пенсию зависит также от стажа и ИПК.'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Изменить'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      );
+      if (shouldSave != true) return;
+
+      final profile = PensionProfile(
+        mode: _mode,
+        birthDate: _birthDate!,
+        gender: _gender!,
+        pensionDate: _effectivePensionDate!,
+        customPensionDate: _mode == PensionMode.waiting && _customPensionDate,
+        notificationHour: _notificationTime.hour,
+        notificationMinute: _notificationTime.minute,
+      );
+      await widget.onSave(profile);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message = 'Не удалось сохранить данные. Попробуйте ещё раз.');
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.initialProfile != null;
+    return Scaffold(
+      appBar: AppBar(title: Text(editing ? 'Изменение профиля' : 'Настройка приложения')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.notifications_active_outlined,
+                    size: 56, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(height: 16),
+                Text(
+                  _message ?? (editing
+                      ? 'Ответьте на несколько вопросов во всплывающих окнах, чтобы изменить профиль и время напоминания.'
+                      : 'Ответьте на несколько простых вопросов во всплывающих окнах. Это займёт всего пару минут.'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: _working ? null : _runQuestionnaire,
+                  child: Text(_working ? 'Опрос открыт…' : (editing ? 'Изменить ответы' : 'Начать настройку')),
+                ),
+              ],
+            ),
           ),
         ),
       ),
