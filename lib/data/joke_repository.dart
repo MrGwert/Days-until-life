@@ -12,12 +12,19 @@ class JokeRepository {
     final decoded = jsonDecode(source);
 
     if (decoded is! List) {
-      throw const FormatException('Файл библиотеки анекдотов должен содержать список.');
+      throw const FormatException(
+        'Файл библиотеки анекдотов должен содержать список.',
+      );
     }
 
-    final jokes = decoded
-        .map((item) => Joke.fromJson(item as Map<String, dynamic>))
-        .toList(growable: false);
+    final jokes = decoded.map<Joke>((item) {
+      if (item is! Map) {
+        throw const FormatException(
+          'Каждый анекдот должен быть объектом с полями id, text и category.',
+        );
+      }
+      return Joke.fromMap(Map<String, Object?>.from(item));
+    }).toList(growable: false);
 
     final ids = <String>{};
     for (final joke in jokes) {
