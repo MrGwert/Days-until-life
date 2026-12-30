@@ -248,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final jokeAreaHeight =
-                (constraints.maxHeight * 0.44).clamp(220.0, 340.0);
+                (constraints.maxHeight * 0.44).clamp(0.0, 340.0).toDouble();
             return Stack(
               fit: StackFit.expand,
               children: [
