@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/pension_calculator.dart';
 import 'data/pension_profile.dart';
 import 'data/pension_profile_storage.dart';
+import 'data/joke.dart';
+import 'data/joke_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -731,12 +733,10 @@ class _HomeScreenState extends State<HomeScreen>
     super.dispose();
   }
 
-  static const _jokes = [
-    '— Доктор, мне кажется, что я слишком много разговариваю сам с собой.\n— И давно это у вас?\n— Простите, я сначала договорю.',
-    'На даче главное — не урожай. Главное, чтобы соседи видели, как ты устал.',
-    '— Дорогой, ты помнишь, какой сегодня день?\n— Конечно! Сегодня отличный день, чтобы сказать, что ты всегда права.',
-    '— Почему вы всегда берёте с собой на рыбалку две удочки?\n— Одна для рыбы, другая для рассказов о том, какая сорвалась.',
-  ];
+  final JokeRepository _jokeRepository = JokeRepository();
+  List<Joke> _jokes = [];
+  bool _jokesLoading = true;
+  String? _jokesError;
 
   int _jokeIndex = 0;
   final Set<int> _shownInCycle = {0};
@@ -750,9 +750,13 @@ class _HomeScreenState extends State<HomeScreen>
   static const _initializedKey = 'jokes_initialized_v1';
 
   Future<void> _loadJokeData() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
+    try {
+      final jokes = await _jokeRepository.loadAll();
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _jokes = jokes;
+        _jokesLoading = false;
       _liked
         ..clear()
         ..addAll(prefs.getStringList(_likedKey) ?? const []);
@@ -766,11 +770,18 @@ class _HomeScreenState extends State<HomeScreen>
             .map(int.tryParse).whereType<int>());
       if (_shownInCycle.isEmpty) _shownInCycle.add(_jokeIndex);
       if (!(prefs.getBool(_initializedKey) ?? false)) {
-        _history.add(_jokes[_jokeIndex]);
+        _history.add(_jokes[_jokeIndex].text);
         prefs.setBool(_initializedKey, true);
       }
-    });
-    await _saveJokeData();
+      });
+      await _saveJokeData();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _jokesLoading = false;
+        _jokesError = 'Не удалось загрузить библиотеку анекдотов: $error';
+      });
+    }
   }
 
   Future<void> _saveJokeData() async {
@@ -805,7 +816,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _toggleLike() {
-    final joke = _jokes[_jokeIndex];
+    final joke = _jokes[_jokeIndex].text;
     setState(() {
       if (!_liked.add(joke)) _liked.remove(joke);
     });
@@ -884,7 +895,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _copyJoke() {
-    Clipboard.setData(ClipboardData(text: _jokes[_jokeIndex]));
+    Clipboard.setData(ClipboardData(text: _jokes[_jokeIndex].text));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Анекдот скопирован')),
     );
@@ -895,7 +906,7 @@ class _HomeScreenState extends State<HomeScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Анекдот'),
-        content: SelectableText(_jokes[_jokeIndex]),
+        content: SelectableText(_jokes[_jokeIndex].text),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -927,6 +938,25 @@ class _HomeScreenState extends State<HomeScreen>
     final counterTitle = isRetired ? 'Дней на пенсии' : 'Дней до пенсии';
     final waitingDateHasPassed =
         !isRetired && daysRaw < 0;
+
+    if (_jokesLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_jokesError != null || _jokes.isEmpty) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              _jokesError ?? 'Библиотека анекдотов пуста.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       drawer: _buildDrawer(context),
@@ -1027,7 +1057,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildJokeCard(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final isLiked = _liked.contains(_jokes[_jokeIndex]);
+    final isLiked = _liked.contains(_jokes[_jokeIndex].text);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1056,7 +1086,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
               child: Text(
-                _jokes[_jokeIndex],
+                _jokes[_jokeIndex].text,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       height: 1.45,
