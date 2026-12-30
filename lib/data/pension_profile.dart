@@ -9,6 +9,8 @@ class PensionProfile {
     required this.gender,
     required this.pensionDate,
     this.customPensionDate = false,
+    this.notificationHour = 9,
+    this.notificationMinute = 0,
   });
 
   final PensionMode mode;
@@ -19,6 +21,8 @@ class PensionProfile {
   /// Для retired — фактическая дата выхода на пенсию.
   final DateTime pensionDate;
   final bool customPensionDate;
+  final int notificationHour;
+  final int notificationMinute;
 
   Map<String, Object> toMap() => {
         'mode': mode.name,
@@ -26,6 +30,8 @@ class PensionProfile {
         'gender': gender.name,
         'pensionDate': _dateString(pensionDate),
         'customPensionDate': customPensionDate,
+        'notificationHour': notificationHour,
+        'notificationMinute': notificationMinute,
       };
 
   factory PensionProfile.fromMap(Map<String, dynamic> map) {
@@ -35,6 +41,8 @@ class PensionProfile {
       gender: PensionGender.values.byName(map['gender'] as String),
       pensionDate: DateTime.parse(map['pensionDate'] as String),
       customPensionDate: map['customPensionDate'] == true,
+      notificationHour: (map['notificationHour'] as num?)?.toInt() ?? 9,
+      notificationMinute: (map['notificationMinute'] as num?)?.toInt() ?? 0,
     );
   }
 
