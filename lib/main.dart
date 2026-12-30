@@ -100,6 +100,34 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
         _ => null,
       },
     );
+    final baseTextTheme = Typography.material2021().black.apply(
+      bodyColor: scheme.onSurface,
+      displayColor: scheme.onSurface,
+    );
+    TextStyle? scaled(TextStyle? style) {
+      final size = style?.fontSize;
+      if (style == null || size == null) return style;
+      return style.copyWith(fontSize: size * _fontScale);
+    }
+
+    final scaledTextTheme = baseTextTheme.copyWith(
+      displayLarge: scaled(baseTextTheme.displayLarge),
+      displayMedium: scaled(baseTextTheme.displayMedium),
+      displaySmall: scaled(baseTextTheme.displaySmall),
+      headlineLarge: scaled(baseTextTheme.headlineLarge),
+      headlineMedium: scaled(baseTextTheme.headlineMedium),
+      headlineSmall: scaled(baseTextTheme.headlineSmall),
+      titleLarge: scaled(baseTextTheme.titleLarge),
+      titleMedium: scaled(baseTextTheme.titleMedium),
+      titleSmall: scaled(baseTextTheme.titleSmall),
+      bodyLarge: scaled(baseTextTheme.bodyLarge),
+      bodyMedium: scaled(baseTextTheme.bodyMedium),
+      bodySmall: scaled(baseTextTheme.bodySmall),
+      labelLarge: scaled(baseTextTheme.labelLarge),
+      labelMedium: scaled(baseTextTheme.labelMedium),
+      labelSmall: scaled(baseTextTheme.labelSmall),
+    );
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -108,11 +136,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
         AppTheme.matrix => const Color(0xFF050B07),
         _ => null,
       },
-      textTheme: Typography.material2021().black.apply(
-            fontSizeFactor: _fontScale,
-            bodyColor: scheme.onSurface,
-            displayColor: scheme.onSurface,
-          ),
+      textTheme: scaledTextTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
