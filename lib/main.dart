@@ -245,47 +245,41 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - 30).clamp(0.0, double.infinity).toDouble(),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
+          child: Stack(
+            children: [
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Дней до пенсии',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '900',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                            fontSize: 88,
+                            height: 1.12,
+                            fontWeight: FontWeight.w800,
+                            color: numberColor,
+                            decoration: TextDecoration.none,
+                          ),
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    children: [
-                      const SizedBox(height: 8),
-                      Text(
-                        'Дней до пенсии',
-                        textAlign: TextAlign.center,
-                        style:
-                            Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '900',
-                        textAlign: TextAlign.center,
-                        style:
-                            Theme.of(context).textTheme.displayLarge?.copyWith(
-                                  fontSize: 88,
-                                  height: 1.12,
-                                  fontWeight: FontWeight.w800,
-                                  color: numberColor,
-                                  decoration: TextDecoration.underline,
-                                  decorationThickness: 3,
-                                ),
-                      ),
-                    ],
-                  ),
-                  _buildJokeCard(context),
-                ],
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: _buildJokeCard(context),
               ),
-            ),
+            ],
           ),
         ),
       ),
