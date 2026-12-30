@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/pension_calculator.dart';
+import 'data/pension_profile.dart';
+import 'data/pension_profile_storage.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const DaysUntilLifeApp());
@@ -28,6 +32,50 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   AppTheme _theme = AppTheme.book;
   double _fontScale = 1;
   bool _animations = true;
+
+  final PensionProfileStorage _profileStorage = PensionProfileStorage();
+  PensionProfile? _profile;
+  bool _profileLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await _profileStorage.load();
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        _profileLoaded = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _profileLoaded = true);
+    }
+  }
+
+  Future<void> _saveProfile(PensionProfile profile) async {
+    await _profileStorage.save(profile);
+    if (!mounted) return;
+    setState(() => _profile = profile);
+  }
+
+  void _openProfileEditor() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PensionProfileScreen(
+          initialProfile: _profile,
+          onSave: (profile) async {
+            await _saveProfile(profile);
+            if (mounted) Navigator.of(context).pop();
+          },
+        ),
+      ),
+    );
+  }
 
   ThemeData get _themeData {
     final brightness =
@@ -74,10 +122,18 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       title: 'Дней до пенсии',
       debugShowCheckedModeBanner: false,
       theme: _themeData,
-      home: HomeScreen(
-        theme: _theme,
-        onOpenSettings: _showSettings,
-      ),
+      home: !_profileLoaded
+          ? const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            )
+          : _profile == null
+              ? PensionProfileScreen(onSave: _saveProfile)
+              : HomeScreen(
+                  profile: _profile!,
+                  theme: _theme,
+                  onOpenSettings: _showSettings,
+                  onEditProfile: _openProfileEditor,
+                ),
     );
   }
 
@@ -98,6 +154,18 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Пенсионный профиль'),
+                subtitle: const Text('Дата рождения, режим и дата пенсии'),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _openProfileEditor();
+                },
+              ),
+              const Divider(),
               Text('Настройки отображения',
                   style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 16),
@@ -156,15 +224,363 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   }
 }
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({
-    required this.theme,
-    required this.onOpenSettings,
+class PensionProfileScreen extends StatefulWidget {
+  const PensionProfileScreen({
+    required this.onSave,
+    this.initialProfile,
     super.key,
   });
 
+  final PensionProfile? initialProfile;
+  final Future<void> Function(PensionProfile profile) onSave;
+
+  @override
+  State<PensionProfileScreen> createState() => _PensionProfileScreenState();
+}
+
+class _PensionProfileScreenState extends State<PensionProfileScreen> {
+  late PensionMode _mode;
+  DateTime? _birthDate;
+  PensionGender? _gender;
+  DateTime? _pensionDate;
+  bool _customPensionDate = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = widget.initialProfile;
+    _mode = profile?.mode ?? PensionMode.waiting;
+    _birthDate = profile?.birthDate;
+    _gender = profile?.gender;
+    _pensionDate = profile?.pensionDate;
+    _customPensionDate = profile?.customPensionDate ?? false;
+    if (_mode == PensionMode.retired && _pensionDate == null) {
+      _pensionDate = DateTime.now();
+    }
+  }
+
+  DateTime? get _calculatedDate {
+    if (_birthDate == null || _gender == null) return null;
+    return PensionCalculator.generalRetirementDate(_birthDate!, _gender!);
+  }
+
+  DateTime? get _displayedPensionDate {
+    if (_mode == PensionMode.waiting && !_customPensionDate) {
+      return _calculatedDate;
+    }
+    return _pensionDate;
+  }
+
+  void _selectMode(PensionMode mode) {
+    setState(() {
+      _mode = mode;
+      _error = null;
+      if (mode == PensionMode.waiting) {
+        _customPensionDate = false;
+        _pensionDate = _calculatedDate;
+      } else {
+        if (widget.initialProfile?.mode == PensionMode.retired) {
+          _pensionDate = widget.initialProfile!.pensionDate;
+        } else {
+          _pensionDate = DateTime.now();
+        }
+      }
+    });
+  }
+
+  Future<void> _pickBirthDate() async {
+    final today = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _birthDate ?? DateTime(today.year - 60, today.month, today.day),
+      firstDate: DateTime(1900),
+      lastDate: today,
+      helpText: 'Дата рождения',
+      cancelText: 'Отмена',
+      confirmText: 'Выбрать',
+    );
+    if (selected == null) return;
+    setState(() {
+      _birthDate = selected;
+      if (_mode == PensionMode.waiting && !_customPensionDate) {
+        _pensionDate = _calculatedDate;
+      }
+      _error = null;
+    });
+  }
+
+  Future<void> _pickPensionDate() async {
+    final today = DateTime.now();
+    final firstDate = DateTime(1900);
+    final lastDate =
+        _mode == PensionMode.retired ? today : DateTime(2100, 12, 31);
+    var initialDate = _displayedPensionDate ?? today;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: _mode == PensionMode.retired
+          ? 'Фактическая дата выхода на пенсию'
+          : 'Ожидаемая дата выхода на пенсию',
+      cancelText: 'Отмена',
+      confirmText: 'Выбрать',
+    );
+    if (selected == null) return;
+    setState(() {
+      _pensionDate = selected;
+      _customPensionDate = _mode == PensionMode.waiting;
+      _error = null;
+    });
+  }
+
+  void _resetToCalculatedDate() {
+    setState(() {
+      _customPensionDate = false;
+      _pensionDate = _calculatedDate;
+      _error = null;
+    });
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return 'Сначала укажите дату рождения и пол';
+    return '${date.day.toString().padLeft(2, '0')}.'
+        '${date.month.toString().padLeft(2, '0')}.'
+        '${date.year}';
+  }
+
+  Future<void> _save() async {
+    final birthDate = _birthDate;
+    final gender = _gender;
+    final pensionDate = _displayedPensionDate;
+
+    if (birthDate == null || gender == null || pensionDate == null) {
+      setState(() => _error = 'Укажите дату рождения и выберите пол.');
+      return;
+    }
+
+    final today = DateTime.now();
+    if (_mode == PensionMode.retired && pensionDate.isAfter(today)) {
+      setState(() => _error = 'Дата выхода на пенсию не может быть в будущем.');
+      return;
+    }
+    if (pensionDate.isBefore(birthDate)) {
+      setState(() => _error = 'Дата пенсии не может быть раньше даты рождения.');
+      return;
+    }
+
+    final profile = PensionProfile(
+      mode: _mode,
+      birthDate: birthDate,
+      gender: gender,
+      pensionDate: pensionDate,
+      customPensionDate: _mode == PensionMode.waiting && _customPensionDate,
+    );
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(profile);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Не удалось сохранить данные. Попробуйте ещё раз.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEditing = widget.initialProfile != null;
+    final calculatedDate = _calculatedDate;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isEditing ? 'Пенсионный профиль' : 'Настроим счётчик'),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                isEditing
+                    ? 'Здесь можно изменить данные для счётчика.'
+                    : 'Пара простых вопросов — и вместо демонстрационного числа появится ваш счётчик.',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Какой у вас сейчас этап?',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              RadioListTile<PensionMode>(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Я ещё жду пенсию'),
+                value: PensionMode.waiting,
+                groupValue: _mode,
+                onChanged: (value) {
+                  if (value != null) _selectMode(value);
+                },
+              ),
+              RadioListTile<PensionMode>(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Я уже на пенсии'),
+                value: PensionMode.retired,
+                groupValue: _mode,
+                onChanged: (value) {
+                  if (value != null) _selectMode(value);
+                },
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Дата рождения',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _pickBirthDate,
+                icon: const Icon(Icons.calendar_today_outlined),
+                label: Text(_formatDate(_birthDate)),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Пол для предварительного расчёта пенсионного возраста',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Мужчина'),
+                    selected: _gender == PensionGender.male,
+                    onSelected: (_) {
+                      setState(() {
+                        _gender = PensionGender.male;
+                        if (_mode == PensionMode.waiting && !_customPensionDate) {
+                          _pensionDate = _calculatedDate;
+                        }
+                      });
+                    },
+                  ),
+                  ChoiceChip(
+                    label: const Text('Женщина'),
+                    selected: _gender == PensionGender.female,
+                    onSelected: (_) {
+                      setState(() {
+                        _gender = PensionGender.female;
+                        if (_mode == PensionMode.waiting && !_customPensionDate) {
+                          _pensionDate = _calculatedDate;
+                        }
+                      });
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Text(
+                _mode == PensionMode.retired
+                    ? 'Фактическая дата выхода на пенсию'
+                    : 'Предварительная дата выхода на пенсию',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _birthDate == null || _gender == null
+                    ? null
+                    : _pickPensionDate,
+                icon: const Icon(Icons.event_outlined),
+                label: Text(_formatDate(_displayedPensionDate)),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+              ),
+              if (_mode == PensionMode.waiting &&
+                  calculatedDate != null &&
+                  !_customPensionDate) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Дата рассчитана по общему возрастному графику. Нажмите на дату, чтобы изменить её.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              if (_mode == PensionMode.waiting &&
+                  _customPensionDate &&
+                  calculatedDate != null) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _resetToCalculatedDate,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Вернуть расчётную дату'),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    'Расчёт справочный и учитывает только общий возраст выхода на страховую пенсию. Для назначения также нужны не менее 15 лет страхового стажа и 30 пенсионных коэффициентов (ИПК). Досрочные и льготные основания не учитываются. Точную дату и право на пенсию следует проверить в Социальном фонде России.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                ),
+                child: _saving
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(isEditing ? 'Сохранить изменения' : 'Сохранить профиль'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({
+    required this.profile,
+    required this.theme,
+    required this.onOpenSettings,
+    required this.onEditProfile,
+    super.key,
+  });
+
+  final PensionProfile profile;
   final AppTheme theme;
   final VoidCallback onOpenSettings;
+  final VoidCallback onEditProfile;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -223,6 +639,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final colors = Theme.of(context).colorScheme;
     final numberColor =
         _isMatrix ? const Color(0xFF00E65C) : colors.primary;
+    final today = DateTime.now();
+    final isRetired = widget.profile.mode == PensionMode.retired;
+    final daysRaw = isRetired
+        ? PensionCalculator.daysBetween(widget.profile.pensionDate, today)
+        : PensionCalculator.daysBetween(today, widget.profile.pensionDate);
+    final days = daysRaw < 0 ? 0 : daysRaw;
+    final counterTitle = isRetired ? 'Дней на пенсии' : 'Дней до пенсии';
+    final waitingDateHasPassed =
+        !isRetired && daysRaw < 0;
 
     return Scaffold(
       drawer: _buildDrawer(context),
@@ -259,7 +684,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Дней до пенсии',
+                          counterTitle,
                           textAlign: TextAlign.center,
                           style:
                               Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -268,7 +693,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '900',
+                          days.toString(),
                           textAlign: TextAlign.center,
                           style:
                               Theme.of(context).textTheme.displayLarge?.copyWith(
@@ -279,6 +704,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                     decoration: TextDecoration.none,
                                   ),
                         ),
+                        if (waitingDateHasPassed) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Расчётная дата уже наступила — проверьте профиль',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
                       ],
                     ),
                   ),
