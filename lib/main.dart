@@ -65,6 +65,23 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
     setState(() => _profile = profile);
   }
 
+  void _openProfileOverview() {
+    final navigator = _navigatorKey.currentState;
+    final profile = _profile;
+    if (navigator == null || profile == null) return;
+    navigator.push<void>(
+      MaterialPageRoute(
+        builder: (_) => PensionProfileOverviewScreen(
+          profile: profile,
+          onEdit: () {
+            navigator.pop();
+            _openProfileEditor();
+          },
+        ),
+      ),
+    );
+  }
+
   void _openProfileEditor() {
     final navigator = _navigatorKey.currentState;
     if (navigator == null) return;
@@ -169,7 +186,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  _openProfileEditor();
+                  _openProfileOverview();
                 },
               ),
               const Divider(),
@@ -213,6 +230,118 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class PensionProfileOverviewScreen extends StatelessWidget {
+  const PensionProfileOverviewScreen({
+    required this.profile,
+    required this.onEdit,
+    super.key,
+  });
+
+  final PensionProfile profile;
+  final VoidCallback onEdit;
+
+  String _date(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}.${value.month.toString().padLeft(2, '0')}.${value.year}';
+
+  @override
+  Widget build(BuildContext context) {
+    final isWaiting = profile.mode == PensionMode.waiting;
+    final time = TimeOfDay(
+      hour: profile.notificationHour,
+      minute: profile.notificationMinute,
+    );
+    final timeText =
+        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Мой профиль')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isWaiting ? 'Ожидаю выхода на пенсию' : 'Уже на пенсии',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 18),
+                    _ProfileDetail(
+                      label: 'Дата рождения',
+                      value: _date(profile.birthDate),
+                    ),
+                    _ProfileDetail(
+                      label: 'Пол',
+                      value: profile.gender == PensionGender.male
+                          ? 'Мужчина'
+                          : 'Женщина',
+                    ),
+                    _ProfileDetail(
+                      label: isWaiting
+                          ? 'Предварительная дата пенсии'
+                          : 'Фактическая дата выхода',
+                      value: _date(profile.pensionDate),
+                    ),
+                    _ProfileDetail(
+                      label: 'Ежедневное уведомление',
+                      value: timeText,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Данные сохраняются на этом устройстве. Предварительная дата выхода на пенсию носит справочный характер.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Редактировать профиль'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileDetail extends StatelessWidget {
+  const _ProfileDetail({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 3),
+          Text(value, style: Theme.of(context).textTheme.titleMedium),
+        ],
       ),
     );
   }
