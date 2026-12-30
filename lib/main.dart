@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/pension_calculator.dart';
 import 'data/pension_profile.dart';
@@ -733,17 +734,150 @@ class _HomeScreenState extends State<HomeScreen>
     '— Доктор, мне кажется, что я слишком много разговариваю сам с собой.\n— И давно это у вас?\n— Простите, я сначала договорю.',
     'На даче главное — не урожай. Главное, чтобы соседи видели, как ты устал.',
     '— Дорогой, ты помнишь, какой сегодня день?\n— Конечно! Сегодня отличный день, чтобы сказать, что ты всегда права.',
-    'Пенсия — это когда будильник звонит, а ты ему говоришь: «Сам вставай, я уже отработал».',
+    '— Почему вы всегда берёте с собой на рыбалку две удочки?\n— Одна для рыбы, другая для рассказов о том, какая сорвалась.',
   ];
 
   int _jokeIndex = 0;
-  final Set<int> _liked = {};
-  final Set<int> _saved = {};
+  final Set<int> _shownInCycle = {0};
+  final Set<String> _liked = {};
+  final List<String> _history = [];
+
+  static const _likedKey = 'jokes_liked_v1';
+  static const _historyKey = 'jokes_history_v1';
+  static const _shownKey = 'jokes_shown_cycle_v1';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadJokeData();
+  }
+
+  Future<void> _loadJokeData() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _liked
+        ..clear()
+        ..addAll(prefs.getStringList(_likedKey) ?? const []);
+      _history
+        ..clear()
+        ..addAll(prefs.getStringList(_historyKey) ?? const []);
+      _shownInCycle
+        ..clear()
+        ..addAll((prefs.getStringList(_shownKey) ?? const [])
+            .map(int.tryParse).whereType<int>());
+      if (_shownInCycle.isEmpty) _shownInCycle.add(0);
+      if (_history.isEmpty) _history.add(_jokes[_jokeIndex]);
+    });
+    await _saveJokeData();
+  }
+
+  Future<void> _saveJokeData() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_likedKey, _liked.toList());
+    await prefs.setStringList(_historyKey, _history);
+    await prefs.setStringList(
+      _shownKey,
+      _shownInCycle.map((value) => value.toString()).toList(),
+    );
+  }
 
   bool get _isMatrix => widget.theme == AppTheme.matrix;
 
   void _nextJoke() {
-    setState(() => _jokeIndex = (_jokeIndex + 1) % _jokes.length);
+    setState(() {
+      final remaining = List<int>.generate(_jokes.length, (i) => i)
+          .where((i) => !_shownInCycle.contains(i))
+          .toList();
+      if (remaining.isEmpty) {
+        _shownInCycle.clear();
+        remaining.addAll(List<int>.generate(_jokes.length, (i) => i));
+      }
+      remaining.shuffle();
+      _jokeIndex = remaining.first;
+      _shownInCycle.add(_jokeIndex);
+      _history.add(_jokes[_jokeIndex]);
+    });
+    _saveJokeData();
+  }
+
+  void _toggleLike() {
+    final joke = _jokes[_jokeIndex];
+    setState(() {
+      if (!_liked.add(joke)) _liked.remove(joke);
+    });
+    _saveJokeData();
+  }
+
+  void _openJokeList({required bool liked}) {
+    final items = liked ? _liked.toList() : _history.toList();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => Scaffold(
+        appBar: AppBar(
+          title: Text(liked ? 'Понравившиеся' : 'История'),
+          actions: [
+            if (!liked)
+              IconButton(
+                tooltip: 'Очистить историю',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: const Text('Очистить историю?'),
+                      content: const Text('Все записи истории будут удалены. Понравившиеся анекдоты останутся.'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          child: const Text('Отмена'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          child: const Text('Очистить'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true && context.mounted) {
+                    setState(() => _history.clear());
+                    await _saveJokeData();
+                    if (context.mounted) Navigator.pop(context);
+                  }
+                },
+              ),
+          ],
+        ),
+        body: items.isEmpty
+            ? Center(
+                child: Text(liked
+                    ? 'Пока нет понравившихся анекдотов'
+                    : 'История пока пуста'),
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, index) => Card(
+                  child: ListTile(
+                    title: Text(items[index]),
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Анекдот'),
+                        content: SelectableText(items[index]),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext),
+                            child: const Text('Закрыть'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    ));
   }
 
   void _copyJoke() {
@@ -890,8 +1024,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildJokeCard(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final isLiked = _liked.contains(_jokeIndex);
-    final isSaved = _saved.contains(_jokeIndex);
+    final isLiked = _liked.contains(_jokes[_jokeIndex]);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -901,22 +1034,10 @@ class _HomeScreenState extends State<HomeScreen>
           children: [
             IconButton(
               tooltip: isLiked ? 'Убрать отметку «Нравится»' : 'Нравится',
-              onPressed: () => setState(() {
-                isLiked ? _liked.remove(_jokeIndex) : _liked.add(_jokeIndex);
-              }),
+              onPressed: _toggleLike,
               icon: Icon(
                 isLiked ? Icons.favorite : Icons.favorite_border,
                 color: isLiked ? Colors.red : null,
-                size: 28,
-              ),
-            ),
-            IconButton(
-              tooltip: isSaved ? 'Убрать из сохранённых' : 'Сохранить',
-              onPressed: () => setState(() {
-                isSaved ? _saved.remove(_jokeIndex) : _saved.add(_jokeIndex);
-              }),
-              icon: Icon(
-                isSaved ? Icons.bookmark : Icons.bookmark_border,
                 size: 28,
               ),
             ),
@@ -959,22 +1080,16 @@ class _HomeScreenState extends State<HomeScreen>
     return NavigationDrawer(
       onDestinationSelected: (index) {
         Navigator.pop(context);
-        final names = [
-          'Понравившиеся',
-          'Сохранённые',
-          'История анекдотов',
-          'Все анекдоты',
-          'Мои достижения',
-          'Поделиться приложением',
-          'О приложении',
-        ];
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Раздел «${names[index]}» будет добавлен следующим этапом',
-            ),
-          ),
-        );
+        if (index == 0) {
+          _openJokeList(liked: true);
+        } else if (index == 1) {
+          _openJokeList(liked: false);
+        } else {
+          final names = ['Мои достижения', 'Поделиться приложением', 'О приложении'];
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Раздел «${names[index - 2]}» будет добавлен следующим этапом')),
+          );
+        }
       },
       children: [
         Padding(
@@ -989,16 +1104,8 @@ class _HomeScreenState extends State<HomeScreen>
           label: Text('Понравившиеся'),
         ),
         const NavigationDrawerDestination(
-          icon: Icon(Icons.bookmark_border),
-          label: Text('Сохранённые'),
-        ),
-        const NavigationDrawerDestination(
           icon: Icon(Icons.history),
-          label: Text('История анекдотов'),
-        ),
-        const NavigationDrawerDestination(
-          icon: Icon(Icons.library_books_outlined),
-          label: Text('Все анекдоты'),
+          label: Text('История'),
         ),
         const Divider(indent: 28, endIndent: 28),
         const NavigationDrawerDestination(
