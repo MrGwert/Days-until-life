@@ -810,7 +810,7 @@ class _HomeScreenState extends State<HomeScreen>
       remaining.shuffle();
       _jokeIndex = remaining.first;
       _shownInCycle.add(_jokeIndex);
-      _history.add(_jokes[_jokeIndex]);
+      _history.add(_jokes[_jokeIndex].text);
     });
     _saveJokeData();
   }
