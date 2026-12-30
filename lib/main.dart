@@ -707,6 +707,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
+    _loadJokeData();
     WidgetsBinding.instance.addObserver(this);
     _dayRefreshTimer = Timer.periodic(
       const Duration(minutes: 1),
@@ -747,12 +748,6 @@ class _HomeScreenState extends State<HomeScreen>
   static const _shownKey = 'jokes_shown_cycle_v1';
   static const _currentKey = 'jokes_current_index_v1';
   static const _initializedKey = 'jokes_initialized_v1';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadJokeData();
-  }
 
   Future<void> _loadJokeData() async {
     final prefs = await SharedPreferences.getInstance();
