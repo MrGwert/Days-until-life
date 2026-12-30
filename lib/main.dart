@@ -34,6 +34,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   bool _animations = true;
 
   final PensionProfileStorage _profileStorage = PensionProfileStorage();
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   PensionProfile? _profile;
   bool _profileLoaded = false;
 
@@ -64,13 +65,15 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   }
 
   void _openProfileEditor() {
-    Navigator.of(context).push<void>(
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) return;
+    navigator.push<void>(
       MaterialPageRoute(
         builder: (_) => PensionProfileScreen(
           initialProfile: _profile,
           onSave: (profile) async {
             await _saveProfile(profile);
-            if (mounted) Navigator.of(context).pop();
+            if (mounted) navigator.pop();
           },
         ),
       ),
@@ -119,6 +122,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Дней до пенсии',
       debugShowCheckedModeBanner: false,
       theme: _themeData,
@@ -138,8 +142,10 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   }
 
   void _showSettings() {
+    final navigatorContext = _navigatorKey.currentState?.overlay?.context;
+    if (navigatorContext == null) return;
     showModalBottomSheet<void>(
-      context: context,
+      context: navigatorContext,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
