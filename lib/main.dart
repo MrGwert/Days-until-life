@@ -254,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Center(
                   child: Transform.translate(
-                    offset: const Offset(0, -20),
+                    offset: const Offset(0, -115),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -359,8 +359,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(
                 _jokes[_jokeIndex],
                 textAlign: TextAlign.center,
-                maxLines: 5,
-                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       height: 1.45,
                     ),
