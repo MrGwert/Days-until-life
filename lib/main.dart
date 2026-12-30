@@ -31,7 +31,7 @@ class DaysUntilLifeApp extends StatefulWidget {
 }
 
 class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
-  AppTheme _theme = AppTheme.book;
+  AppTheme _theme = AppTheme.light;
   double _fontScale = 1;
   bool _animations = true;
 
