@@ -245,42 +245,69 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
-          child: Stack(
-            children: [
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Дней до пенсии',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final jokeAreaHeight =
+                (constraints.maxHeight * 0.44).clamp(220.0, 340.0);
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(
+                  child: Transform.translate(
+                    offset: const Offset(0, -20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Дней до пенсии',
+                          textAlign: TextAlign.center,
+                          style:
+                              Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '900',
+                          textAlign: TextAlign.center,
+                          style:
+                              Theme.of(context).textTheme.displayLarge?.copyWith(
+                                    fontSize: 88,
+                                    height: 1.12,
+                                    fontWeight: FontWeight.w800,
+                                    color: numberColor,
+                                    decoration: TextDecoration.none,
+                                  ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '900',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                            fontSize: 88,
-                            height: 1.12,
-                            fontWeight: FontWeight.w800,
-                            color: numberColor,
-                            decoration: TextDecoration.none,
-                          ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: _buildJokeCard(context),
-              ),
-            ],
-          ),
+                Positioned(
+                  left: 22,
+                  right: 22,
+                  bottom: 0,
+                  height: jokeAreaHeight,
+                  child: LayoutBuilder(
+                    builder: (context, jokeConstraints) => SingleChildScrollView(
+                      reverse: false,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: jokeConstraints.maxHeight,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            _buildJokeCard(context),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
