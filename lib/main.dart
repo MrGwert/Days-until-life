@@ -32,7 +32,6 @@ class DaysUntilLifeApp extends StatefulWidget {
 
 class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   AppTheme _theme = AppTheme.light;
-  double _fontScale = 1;
   bool _animations = true;
 
   final PensionProfileStorage _profileStorage = PensionProfileStorage();
@@ -100,32 +99,9 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
         _ => null,
       },
     );
-    final baseTextTheme = Typography.material2021().black.apply(
+    final appTextTheme = Typography.material2021().black.apply(
       bodyColor: scheme.onSurface,
       displayColor: scheme.onSurface,
-    );
-    TextStyle? scaled(TextStyle? style) {
-      final size = style?.fontSize;
-      if (style == null || size == null) return style;
-      return style.copyWith(fontSize: size * _fontScale);
-    }
-
-    final scaledTextTheme = baseTextTheme.copyWith(
-      displayLarge: scaled(baseTextTheme.displayLarge),
-      displayMedium: scaled(baseTextTheme.displayMedium),
-      displaySmall: scaled(baseTextTheme.displaySmall),
-      headlineLarge: scaled(baseTextTheme.headlineLarge),
-      headlineMedium: scaled(baseTextTheme.headlineMedium),
-      headlineSmall: scaled(baseTextTheme.headlineSmall),
-      titleLarge: scaled(baseTextTheme.titleLarge),
-      titleMedium: scaled(baseTextTheme.titleMedium),
-      titleSmall: scaled(baseTextTheme.titleSmall),
-      bodyLarge: scaled(baseTextTheme.bodyLarge),
-      bodyMedium: scaled(baseTextTheme.bodyMedium),
-      bodySmall: scaled(baseTextTheme.bodySmall),
-      labelLarge: scaled(baseTextTheme.labelLarge),
-      labelMedium: scaled(baseTextTheme.labelMedium),
-      labelSmall: scaled(baseTextTheme.labelSmall),
     );
 
     return ThemeData(
@@ -136,7 +112,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
         AppTheme.matrix => const Color(0xFF050B07),
         _ => null,
       },
-      textTheme: scaledTextTheme,
+      textTheme: appTextTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
@@ -217,19 +193,6 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
                 }).toList(),
               ),
               const SizedBox(height: 20),
-              Text('Размер текста',
-                  style: Theme.of(context).textTheme.titleMedium),
-              Slider(
-                value: _fontScale,
-                min: 0.9,
-                max: 1.4,
-                divisions: 5,
-                label: '${(_fontScale * 100).round()}%',
-                onChanged: (value) {
-                  setState(() => _fontScale = value);
-                  setSheetState(() {});
-                },
-              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Лёгкая анимация'),
