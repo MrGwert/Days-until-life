@@ -201,6 +201,12 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       title: 'Дней до пенсии',
       debugShowCheckedModeBanner: false,
       theme: _themeData,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: !_animations,
+        ),
+        child: child!,
+      ),
       home: !_profileLoaded
           ? const Scaffold(
               body: Center(child: CircularProgressIndicator()),
