@@ -51,8 +51,12 @@ class NotificationService {
   Future<void> scheduleDailyReminder(PensionProfile profile) async {
     await initialize();
 
+    // Уведомления планируются по одному на каждый день, чтобы число дней
+    // в тексте менялось ежедневно. Android не пересчитывает текст повторяющегося
+    // уведомления автоматически.
+    const reminderHorizonDays = 365;
     final now = tz.TZDateTime.now(tz.local);
-    var scheduledDate = tz.TZDateTime(
+    var firstDate = tz.TZDateTime(
       tz.local,
       now.year,
       now.month,
@@ -60,51 +64,52 @@ class NotificationService {
       profile.notificationHour,
       profile.notificationMinute,
     );
+    if (!firstDate.isAfter(now)) {
+      firstDate = firstDate.add(const Duration(days: 1));
+    }
 
-    if (!scheduledDate.isAfter(now)) {
-      scheduledDate = tz.TZDateTime(
-        tz.local,
-        now.year,
-        now.month,
-        now.day + 1,
-        profile.notificationHour,
-        profile.notificationMinute,
-      );
+    for (var dayIndex = 0; dayIndex < reminderHorizonDays; dayIndex++) {
+      await _plugin.cancel(id: _dailyReminderId + dayIndex);
     }
 
     final isRetired = profile.mode == PensionMode.retired;
-    final today = DateTime.now();
-    final daysRaw = isRetired
-        ? PensionCalculator.daysBetween(profile.pensionDate, today)
-        : PensionCalculator.daysBetween(today, profile.pensionDate);
-    final days = daysRaw < 0 ? 0 : daysRaw;
-    final title = isRetired ? 'Ваши дни на пенсии' : 'Дней до пенсии';
-    final body = isRetired
-        ? (days == 0
-            ? 'Сегодня ваш первый день на пенсии!'
-            : 'Вы на пенсии уже $days дн. Хорошего дня!')
-        : (days == 0
-            ? 'Сегодня ваша предварительная дата выхода на пенсию!'
-            : 'До пенсии осталось $days дн. Хорошего дня!');
+    for (var dayIndex = 0; dayIndex < reminderHorizonDays; dayIndex++) {
+      final scheduledDate = firstDate.add(Duration(days: dayIndex));
+      final calendarDate = DateTime(
+        scheduledDate.year,
+        scheduledDate.month,
+        scheduledDate.day,
+      );
+      final daysRaw = isRetired
+          ? PensionCalculator.daysBetween(profile.pensionDate, calendarDate)
+          : PensionCalculator.daysBetween(calendarDate, profile.pensionDate);
+      final days = daysRaw < 0 ? 0 : daysRaw;
+      final title = isRetired ? 'Ваши дни на пенсии' : 'Дней до пенсии';
+      final body = isRetired
+          ? (days == 0
+              ? 'Сегодня ваш первый день на пенсии!'
+              : 'Вы на пенсии уже $days дн. Хорошего дня!')
+          : (days == 0
+              ? 'Сегодня ваша предварительная дата выхода на пенсию!'
+              : 'До пенсии осталось $days дн. Хорошего дня!');
 
-    await _plugin.cancel(id: _dailyReminderId);
-    await _plugin.zonedSchedule(
-      id: _dailyReminderId,
-      title: title,
-      body: body,
-      scheduledDate: scheduledDate,
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channelId,
-          _channelName,
-          channelDescription: 'Одно ежедневное напоминание о вашем счётчике.',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
+      await _plugin.zonedSchedule(
+        id: _dailyReminderId + dayIndex,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channelId,
+            _channelName,
+            channelDescription: 'Одно ежедневное напоминание о вашем счётчике.',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+          ),
         ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-    );
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    }
   }
 
   Future<void> cancelDailyReminder() async {
