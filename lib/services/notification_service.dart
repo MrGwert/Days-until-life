@@ -74,7 +74,14 @@ class NotificationService {
 
     final isRetired = profile.mode == PensionMode.retired;
     for (var dayIndex = 0; dayIndex < reminderHorizonDays; dayIndex++) {
-      final scheduledDate = firstDate.add(Duration(days: dayIndex));
+      final scheduledDate = tz.TZDateTime(
+        tz.local,
+        firstDate.year,
+        firstDate.month,
+        firstDate.day + dayIndex,
+        profile.notificationHour,
+        profile.notificationMinute,
+      );
       final calendarDate = DateTime(
         scheduledDate.year,
         scheduledDate.month,
