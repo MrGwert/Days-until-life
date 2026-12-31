@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/pension_calculator.dart';
@@ -16,7 +19,7 @@ void main() {
   runApp(const DaysUntilLifeApp());
 }
 
-enum AppTheme { light, dark, book, matrix }
+enum AppTheme { light, dark, book, matrix, beach }
 
 extension AppThemeLabel on AppTheme {
   String get label => switch (this) {
@@ -24,6 +27,7 @@ extension AppThemeLabel on AppTheme {
         AppTheme.dark => 'Тёмная',
         AppTheme.book => 'Книжная',
         AppTheme.matrix => 'Матрица',
+        AppTheme.beach => 'Морской берег',
       };
 }
 
@@ -36,7 +40,8 @@ class DaysUntilLifeApp extends StatefulWidget {
 
 class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   AppTheme _theme = AppTheme.light;
-  bool _animations = true;
+  String? _backgroundImagePath;
+  final ImagePicker _imagePicker = ImagePicker();
 
   final PensionProfileStorage _profileStorage = PensionProfileStorage();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
@@ -50,14 +55,14 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   }
 
   static const _themePreferenceKey = 'app_theme_v1';
-  static const _animationsPreferenceKey = 'app_animations_v1';
+  static const _backgroundImagePreferenceKey = 'app_background_image_v1';
 
   Future<void> _loadProfile() async {
     try {
       final preferences = SharedPreferencesAsync();
       final savedTheme = await preferences.getString(_themePreferenceKey);
-      final savedAnimations =
-          await preferences.getBool(_animationsPreferenceKey);
+      final savedBackground =
+          await preferences.getString(_backgroundImagePreferenceKey);
       final profile = await _profileStorage.load();
       if (!mounted) return;
       setState(() {
@@ -65,7 +70,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
           (item) => item.name == savedTheme,
           orElse: () => AppTheme.light,
         );
-        _animations = savedAnimations ?? true;
+        _backgroundImagePath = savedBackground;
         _profile = profile;
         _profileLoaded = true;
       });
@@ -88,7 +93,14 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   Future<void> _saveAppSettings() async {
     final preferences = SharedPreferencesAsync();
     await preferences.setString(_themePreferenceKey, _theme.name);
-    await preferences.setBool(_animationsPreferenceKey, _animations);
+    if (_backgroundImagePath == null) {
+      await preferences.remove(_backgroundImagePreferenceKey);
+    } else {
+      await preferences.setString(
+        _backgroundImagePreferenceKey,
+        _backgroundImagePath!,
+      );
+    }
   }
 
   Future<void> _saveProfile(PensionProfile profile) async {
@@ -152,6 +164,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       AppTheme.dark => const Color(0xFF8CBFA5),
       AppTheme.book => const Color(0xFF795C35),
       AppTheme.matrix => const Color(0xFF00D65A),
+      AppTheme.beach => const Color(0xFF795C35),
     };
     final baseScheme = ColorScheme.fromSeed(
       seedColor: seed,
@@ -159,6 +172,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       surface: switch (_theme) {
         AppTheme.book => const Color(0xFFF5F0E3),
         AppTheme.matrix => const Color(0xFF050B07),
+        AppTheme.beach => const Color(0xFFF5F0E3),
         _ => null,
       },
     );
@@ -188,6 +202,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       scaffoldBackgroundColor: switch (_theme) {
         AppTheme.book => const Color(0xFFF5F0E3),
         AppTheme.matrix => const Color(0xFF050B07),
+        AppTheme.beach => Colors.transparent,
         _ => null,
       },
       textTheme: appTextTheme,
@@ -207,12 +222,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       debugShowCheckedModeBanner: false,
       theme: _themeData,
       themeAnimationDuration: Duration.zero,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          disableAnimations: !_animations,
-        ),
-        child: child!,
-      ),
+      
       home: !_profileLoaded
           ? const Scaffold(
               body: Center(child: CircularProgressIndicator()),
@@ -222,9 +232,46 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
               : HomeScreen(
                   profile: _profile!,
                   theme: _theme,
+                  backgroundImagePath: _backgroundImagePath,
                   onOpenSettings: _showSettings,
                 ),
     );
+  }
+
+  Future<void> _pickBackgroundImage() async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 88,
+        maxWidth: 1800,
+      );
+      if (picked == null) return;
+      final directory = await getApplicationDocumentsDirectory();
+      final extension = picked.name.contains('.')
+          ? picked.name.split('.').last.toLowerCase()
+          : 'jpg';
+      final savedFile = await File(picked.path).copy(
+        '${directory.path}/custom_background.$extension',
+      );
+      if (!mounted) return;
+      setState(() => _backgroundImagePath = savedFile.path);
+      await _saveAppSettings();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(_navigatorKey.currentState!.overlay!.context)
+          .showSnackBar(
+        const SnackBar(content: Text('Не удалось установить изображение.')),
+      );
+    }
+  }
+
+  Future<void> _resetBackgroundImage() async {
+    final oldPath = _backgroundImagePath;
+    setState(() => _backgroundImagePath = null);
+    await _saveAppSettings();
+    if (oldPath != null) {
+      try { await File(oldPath).delete(); } catch (_) {}
+    }
   }
 
   void _showSettings() {
@@ -279,17 +326,32 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 20),
-              SwitchListTile(
+              const SizedBox(height: 16),
+              ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Лёгкая анимация'),
-                value: _animations,
-                onChanged: (value) async {
-                  setState(() => _animations = value);
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Фоновое изображение'),
+                subtitle: Text(_backgroundImagePath == null
+                    ? 'Стандартный пляжный фон'
+                    : 'Выбрано своё изображение'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await _pickBackgroundImage();
                   setSheetState(() {});
-                  await _saveAppSettings();
                 },
               ),
+              if (_backgroundImagePath != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      await _resetBackgroundImage();
+                      setSheetState(() {});
+                    },
+                    icon: const Icon(Icons.restore),
+                    label: const Text('Вернуть стандартный фон'),
+                  ),
+                ),
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
@@ -943,12 +1005,14 @@ class HomeScreen extends StatefulWidget {
     required this.profile,
     required this.theme,
     required this.onOpenSettings,
+    required this.backgroundImagePath,
     super.key,
   });
 
   final PensionProfile profile;
   final AppTheme theme;
   final VoidCallback onOpenSettings;
+  final String? backgroundImagePath;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -1054,6 +1118,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   bool get _isMatrix => widget.theme == AppTheme.matrix;
+  bool get _isBeach => widget.theme == AppTheme.beach;
 
   void _nextJoke() {
     setState(() {
@@ -1243,6 +1308,25 @@ class _HomeScreenState extends State<HomeScreen>
             return Stack(
               fit: StackFit.expand,
               children: [
+                if (_isBeach)
+                  Positioned.fill(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        widget.backgroundImagePath != null &&
+                                File(widget.backgroundImagePath!).existsSync()
+                            ? Image.file(
+                                File(widget.backgroundImagePath!),
+                                fit: BoxFit.cover,
+                              )
+                            : Image.asset(
+                                'assets/images/beach_background.webp',
+                                fit: BoxFit.cover,
+                              ),
+                        ColoredBox(color: Color(0xA6F5F0E3)),
+                      ],
+                    ),
+                  ),
                 Center(
                   child: Transform.translate(
                     offset: const Offset(0, -80),
