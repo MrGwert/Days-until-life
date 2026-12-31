@@ -179,6 +179,11 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
 
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _InstantPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: scheme,
       scaffoldBackgroundColor: switch (_theme) {
         AppTheme.book => const Color(0xFFF5F0E3),
@@ -201,6 +206,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       title: 'Дней до пенсии',
       debugShowCheckedModeBanner: false,
       theme: _themeData,
+      themeAnimationDuration: Duration.zero,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
           disableAnimations: !_animations,
@@ -228,6 +234,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       context: navigatorContext,
       isScrollControlled: true,
       showDragHandle: true,
+      sheetAnimationStyle: AnimationStyle.noAnimation,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => Padding(
           padding: EdgeInsets.fromLTRB(
@@ -1278,7 +1285,7 @@ class _HomeScreenState extends State<HomeScreen>
                 Positioned(
                   left: 22,
                   right: 22,
-                  bottom: 0,
+                  bottom: 10,
                   height: jokeAreaHeight,
                   child: LayoutBuilder(
                     builder: (context, jokeConstraints) => SingleChildScrollView(
@@ -1405,5 +1412,21 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       ],
     );
+  }
+}
+
+
+class _InstantPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _InstantPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
   }
 }
