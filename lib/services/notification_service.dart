@@ -65,7 +65,14 @@ class NotificationService {
       profile.notificationMinute,
     );
     if (!firstDate.isAfter(now)) {
-      firstDate = firstDate.add(const Duration(days: 1));
+      firstDate = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + 1,
+        profile.notificationHour,
+        profile.notificationMinute,
+      );
     }
 
     for (var dayIndex = 0; dayIndex < reminderHorizonDays; dayIndex++) {
@@ -120,6 +127,8 @@ class NotificationService {
   }
 
   Future<void> cancelDailyReminder() async {
-    await _plugin.cancel(id: _dailyReminderId);
+    for (var dayIndex = 0; dayIndex < 365; dayIndex++) {
+      await _plugin.cancel(id: _dailyReminderId + dayIndex);
+    }
   }
 }
