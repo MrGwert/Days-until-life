@@ -257,6 +257,11 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
         await destination.delete();
       }
       final savedFile = await File(picked.path).copy(destination.path);
+
+      // Файл может иметь тот же путь, что и предыдущая фотография.
+      // Удаляем старую запись из кэша, чтобы Flutter сразу показал новое фото.
+      await FileImage(savedFile).evict();
+
       if (!mounted) return;
       setState(() => _backgroundImagePath = savedFile.path);
       await _saveAppSettings();
@@ -297,8 +302,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
             24,
             24 + MediaQuery.viewInsetsOf(context).bottom,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(            mainAxisSize: MainAxisSize.min,            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -597,8 +601,7 @@ class _PensionProfileOverviewScreenState
   @override
   Widget build(BuildContext context) {
     final isWaiting = _profile.mode == PensionMode.waiting;
-    return Scaffold(      appBar: AppBar(title: const Text('Мой профиль')),
-      body: SafeArea(
+    return Scaffold(      appBar: AppBar(title: const Text('Мой профиль')),      body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -897,8 +900,7 @@ class _PensionProfileScreenState extends State<PensionProfileScreen> {
       final notificationTime = await showTimePicker(
         context: context,
         initialTime: _notificationTime,        helpText: 'Во сколько присылать ежедневное напоминание?',
-        cancelText: 'Отмена',
-        confirmText: 'Выбрать время',
+        cancelText: 'Отмена',        confirmText: 'Выбрать время',
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
           child: child!,
@@ -1197,8 +1199,7 @@ class _HomeScreenState extends State<HomeScreen>
                 padding: const EdgeInsets.all(16),
                 itemCount: items.length,                separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, index) => Card(
-                  child: ListTile(
-                    title: Text(items[index]),
+                  child: ListTile(                    title: Text(items[index]),
                     onTap: () => showDialog<void>(
                       context: context,
                       builder: (dialogContext) => AlertDialog(
