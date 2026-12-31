@@ -103,10 +103,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       MaterialPageRoute(
         builder: (_) => PensionProfileOverviewScreen(
           profile: profile,
-          onEdit: () {
-            navigator.pop();
-            _openProfileEditor();
-          },
+          onSave: _saveProfile,
         ),
       ),
     );
@@ -129,15 +126,16 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   }
 
   ThemeData get _themeData {
-    final brightness =
-        _theme == AppTheme.dark ? Brightness.dark : Brightness.light;
+    final brightness = (_theme == AppTheme.dark || _theme == AppTheme.matrix)
+        ? Brightness.dark
+        : Brightness.light;
     final seed = switch (_theme) {
       AppTheme.light => const Color(0xFF477A62),
       AppTheme.dark => const Color(0xFF8CBFA5),
       AppTheme.book => const Color(0xFF795C35),
       AppTheme.matrix => const Color(0xFF00D65A),
     };
-    final scheme = ColorScheme.fromSeed(
+    final baseScheme = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: brightness,
       surface: switch (_theme) {
@@ -146,6 +144,16 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
         _ => null,
       },
     );
+    const matrixText = Color(0xFFB7FF6A);
+    final scheme = _theme == AppTheme.matrix
+        ? baseScheme.copyWith(
+            primary: matrixText,
+            secondary: matrixText,
+            onSurface: matrixText,
+            onSurfaceVariant: matrixText,
+            onPrimary: const Color(0xFF050B07),
+          )
+        : baseScheme;
     final appTextTheme = Typography.material2021().black.apply(
       bodyColor: scheme.onSurface,
       displayColor: scheme.onSurface,
@@ -265,29 +273,229 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
   }
 }
 
-class PensionProfileOverviewScreen extends StatelessWidget {
+class PensionProfileOverviewScreen extends StatefulWidget {
   const PensionProfileOverviewScreen({
     required this.profile,
-    required this.onEdit,
+    required this.onSave,
     super.key,
   });
 
   final PensionProfile profile;
-  final VoidCallback onEdit;
+  final Future<void> Function(PensionProfile profile) onSave;
+
+  @override
+  State<PensionProfileOverviewScreen> createState() =>
+      _PensionProfileOverviewScreenState();
+}
+
+class _PensionProfileOverviewScreenState
+    extends State<PensionProfileOverviewScreen> {
+  late PensionProfile _profile;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = widget.profile;
+  }
 
   String _date(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}.${value.month.toString().padLeft(2, '0')}.${value.year}';
 
+  String _time(TimeOfDay value) =>
+      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _save(PensionProfile updated) async {
+    await widget.onSave(updated);
+    if (mounted) setState(() => _profile = updated);
+  }
+
+  Future<void> _editMode() async {
+    final selected = await showDialog<PensionMode>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('На каком вы этапе?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioListTile<PensionMode>(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Я ещё жду пенсию'),
+              value: PensionMode.waiting,
+              groupValue: _profile.mode,
+              onChanged: (value) => Navigator.pop(dialogContext, value),
+            ),
+            RadioListTile<PensionMode>(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Я уже на пенсии'),
+              value: PensionMode.retired,
+              groupValue: _profile.mode,
+              onChanged: (value) => Navigator.pop(dialogContext, value),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || selected == _profile.mode) return;
+    if (selected == PensionMode.retired &&
+        _profile.pensionDate.isAfter(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Сначала укажите фактическую дату выхода на пенсию.'),
+        ),
+      );
+      return;
+    }
+    await _save(_profile.copyWith(mode: selected));
+  }
+
+  Future<void> _editBirthDate() async {
+    final today = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _profile.birthDate,
+      firstDate: DateTime(1900),
+      lastDate: today,
+      helpText: 'Дата рождения',
+      cancelText: 'Отмена',
+      confirmText: 'Сохранить',
+    );
+    if (selected == null) return;
+    final calculated = PensionCalculator.generalRetirementDate(
+      selected,
+      _profile.gender,
+    );
+    final newPensionDate = _profile.customPensionDate
+        ? _profile.pensionDate
+        : calculated;
+    if (newPensionDate.isBefore(selected)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Дата пенсии не может быть раньше рождения.')),
+      );
+      return;
+    }
+    await _save(_profile.copyWith(
+      birthDate: selected,
+      pensionDate: newPensionDate,
+    ));
+  }
+
+  Future<void> _editGender() async {
+    final selected = await showDialog<PensionGender>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Пол'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioListTile<PensionGender>(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Мужчина'),
+              value: PensionGender.male,
+              groupValue: _profile.gender,
+              onChanged: (value) => Navigator.pop(dialogContext, value),
+            ),
+            RadioListTile<PensionGender>(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Женщина'),
+              value: PensionGender.female,
+              groupValue: _profile.gender,
+              onChanged: (value) => Navigator.pop(dialogContext, value),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || selected == _profile.gender) return;
+    final calculated = PensionCalculator.generalRetirementDate(
+      _profile.birthDate,
+      selected,
+    );
+    final newPensionDate = _profile.customPensionDate
+        ? _profile.pensionDate
+        : calculated;
+    await _save(_profile.copyWith(
+      gender: selected,
+      pensionDate: newPensionDate,
+    ));
+  }
+
+  Future<void> _editPensionDate() async {
+    final today = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _profile.pensionDate.isAfter(DateTime(2100, 12, 31))
+          ? DateTime(2100, 12, 31)
+          : _profile.pensionDate,
+      firstDate: _profile.birthDate,
+      lastDate: _profile.mode == PensionMode.retired
+          ? today
+          : DateTime(2100, 12, 31),
+      helpText: _profile.mode == PensionMode.retired
+          ? 'Фактическая дата выхода на пенсию'
+          : 'Предварительная дата пенсии',
+      cancelText: 'Отмена',
+      confirmText: 'Сохранить',
+    );
+    if (selected == null) return;
+    final calculated = PensionCalculator.generalRetirementDate(
+      _profile.birthDate,
+      _profile.gender,
+    );
+    await _save(_profile.copyWith(
+      pensionDate: selected,
+      customPensionDate: _profile.mode == PensionMode.waiting &&
+          (selected.year != calculated.year ||
+              selected.month != calculated.month ||
+              selected.day != calculated.day),
+    ));
+  }
+
+  Future<void> _editNotificationTime() async {
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: _profile.notificationHour,
+        minute: _profile.notificationMinute,
+      ),
+      helpText: 'Время ежедневного напоминания',
+      cancelText: 'Отмена',
+      confirmText: 'Сохранить',
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (selected == null) return;
+    await _save(_profile.copyWith(
+      notificationHour: selected.hour,
+      notificationMinute: selected.minute,
+    ));
+  }
+
+  Widget _detail({
+    required String title,
+    required String value,
+    required VoidCallback onEdit,
+  }) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
+      subtitle: Text(
+        value,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      trailing: IconButton(
+        tooltip: 'Изменить: $title',
+        onPressed: onEdit,
+        icon: const Icon(Icons.edit_outlined),
+      ),
+      onTap: onEdit,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isWaiting = profile.mode == PensionMode.waiting;
-    final time = TimeOfDay(
-      hour: profile.notificationHour,
-      minute: profile.notificationMinute,
-    );
-    final timeText =
-        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-
+    final isWaiting = _profile.mode == PensionMode.waiting;
     return Scaffold(
       appBar: AppBar(title: const Text('Мой профиль')),
       body: SafeArea(
@@ -296,34 +504,49 @@ class PensionProfileOverviewScreen extends StatelessWidget {
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      isWaiting ? 'Ожидаю выхода на пенсию' : 'Уже на пенсии',
-                      style: Theme.of(context).textTheme.titleLarge,
+                    _detail(
+                      title: 'Этап',
+                      value: isWaiting
+                          ? 'Ожидаю выхода на пенсию'
+                          : 'Уже на пенсии',
+                      onEdit: _editMode,
                     ),
-                    const SizedBox(height: 18),
-                    _ProfileDetail(
-                      label: 'Дата рождения',
-                      value: _date(profile.birthDate),
+                    const Divider(height: 1),
+                    _detail(
+                      title: 'Дата рождения',
+                      value: _date(_profile.birthDate),
+                      onEdit: _editBirthDate,
                     ),
-                    _ProfileDetail(
-                      label: 'Пол',
-                      value: profile.gender == PensionGender.male
+                    const Divider(height: 1),
+                    _detail(
+                      title: 'Пол',
+                      value: _profile.gender == PensionGender.male
                           ? 'Мужчина'
                           : 'Женщина',
+                      onEdit: _editGender,
                     ),
-                    _ProfileDetail(
-                      label: isWaiting
+                    const Divider(height: 1),
+                    _detail(
+                      title: isWaiting
                           ? 'Предварительная дата пенсии'
                           : 'Фактическая дата выхода',
-                      value: _date(profile.pensionDate),
+                      value: _date(_profile.pensionDate),
+                      onEdit: _editPensionDate,
                     ),
-                    _ProfileDetail(
-                      label: 'Ежедневное уведомление',
-                      value: timeText,
+                    const Divider(height: 1),
+                    _detail(
+                      title: 'Ежедневное уведомление',
+                      value: _time(TimeOfDay(
+                        hour: _profile.notificationHour,
+                        minute: _profile.notificationMinute,
+                      )),
+                      onEdit: _editNotificationTime,
                     ),
                   ],
                 ),
@@ -331,47 +554,16 @@ class PensionProfileOverviewScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Данные сохраняются на этом устройстве. Предварительная дата выхода на пенсию носит справочный характер.',
+              'Нажмите на карандаш рядом с нужным пунктом, чтобы изменить только его. Остальные данные останутся прежними.',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: onEdit,
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Редактировать профиль'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
-              ),
+            const SizedBox(height: 12),
+            Text(
+              'Предварительная дата выхода на пенсию носит справочный характер.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ProfileDetail extends StatelessWidget {
-  const _ProfileDetail({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-          const SizedBox(height: 3),
-          Text(value, style: Theme.of(context).textTheme.titleMedium),
-        ],
       ),
     );
   }
@@ -1122,7 +1314,7 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 6),
         FilledButton.icon(
           onPressed: _nextJoke,
           icon: const Icon(Icons.autorenew),
