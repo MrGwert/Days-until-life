@@ -3,6 +3,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../core/pension_calculator.dart';
 import '../data/pension_profile.dart';
 
 /// Настраивает ежедневное локальное напоминание на устройстве.
@@ -72,10 +73,19 @@ class NotificationService {
     }
 
     final isRetired = profile.mode == PensionMode.retired;
+    final today = DateTime.now();
+    final daysRaw = isRetired
+        ? PensionCalculator.daysBetween(profile.pensionDate, today)
+        : PensionCalculator.daysBetween(today, profile.pensionDate);
+    final days = daysRaw < 0 ? 0 : daysRaw;
     final title = isRetired ? 'Ваши дни на пенсии' : 'Дней до пенсии';
     final body = isRetired
-        ? 'Загляните в приложение: новый день и анекдот уже ждут!'
-        : 'Пора заглянуть в приложение и узнать, сколько дней осталось!';
+        ? (days == 0
+            ? 'Сегодня ваш первый день на пенсии!'
+            : 'Вы на пенсии уже $days дн. Хорошего дня!')
+        : (days == 0
+            ? 'Сегодня ваша предварительная дата выхода на пенсию!'
+            : 'До пенсии осталось $days дн. Хорошего дня!');
 
     await _plugin.cancel(id: _dailyReminderId);
     await _plugin.zonedSchedule(
