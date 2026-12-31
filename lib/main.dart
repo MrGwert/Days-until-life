@@ -49,11 +49,23 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
     _loadProfile();
   }
 
+  static const _themePreferenceKey = 'app_theme_v1';
+  static const _animationsPreferenceKey = 'app_animations_v1';
+
   Future<void> _loadProfile() async {
     try {
+      final preferences = SharedPreferencesAsync();
+      final savedTheme = await preferences.getString(_themePreferenceKey);
+      final savedAnimations =
+          await preferences.getBool(_animationsPreferenceKey);
       final profile = await _profileStorage.load();
       if (!mounted) return;
       setState(() {
+        _theme = AppTheme.values.firstWhere(
+          (item) => item.name == savedTheme,
+          orElse: () => AppTheme.light,
+        );
+        _animations = savedAnimations ?? true;
         _profile = profile;
         _profileLoaded = true;
       });
@@ -71,6 +83,12 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       if (!mounted) return;
       setState(() => _profileLoaded = true);
     }
+  }
+
+  Future<void> _saveAppSettings() async {
+    final preferences = SharedPreferencesAsync();
+    await preferences.setString(_themePreferenceKey, _theme.name);
+    await preferences.setBool(_animationsPreferenceKey, _animations);
   }
 
   Future<void> _saveProfile(PensionProfile profile) async {
@@ -243,6 +261,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
                     onSelected: (_) {
                       setState(() => _theme = item);
                       setSheetState(() {});
+                      unawaited(_saveAppSettings());
                     },
                   );
                 }).toList(),
@@ -255,6 +274,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
                 onChanged: (value) {
                   setState(() => _animations = value);
                   setSheetState(() {});
+                  unawaited(_saveAppSettings());
                 },
               ),
               const SizedBox(height: 8),
