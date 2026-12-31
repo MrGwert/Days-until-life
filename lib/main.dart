@@ -250,21 +250,26 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       final extension = picked.name.contains('.')
           ? picked.name.split('.').last.toLowerCase()
           : 'jpg';
-      final destination = File(
-        '${directory.path}/custom_background.$extension',
-      );
-      if (await destination.exists()) {
-        await destination.delete();
-      }
+      // Для каждого выбора создаём новый путь: Image.file не сможет
+      // повторно использовать изображение предыдущей фотографии из кэша.
+      final fileName =
+          'custom_background_${DateTime.now().microsecondsSinceEpoch}.$extension';
+      final destination = File('${directory.path}/$fileName');
       final savedFile = await File(picked.path).copy(destination.path);
 
-      // Файл может иметь тот же путь, что и предыдущая фотография.
-      // Удаляем старую запись из кэша, чтобы Flutter сразу показал новое фото.
-      await FileImage(savedFile).evict();
-
+      final previousPath = _backgroundImagePath;
       if (!mounted) return;
       setState(() => _backgroundImagePath = savedFile.path);
       await _saveAppSettings();
+
+      // Старый файл удаляем только после переключения на новую фотографию.
+      if (previousPath != null && previousPath != savedFile.path) {
+        try {
+          await File(previousPath).delete();
+        } catch (_) {
+          // Не мешаем отображению новой фотографии из-за очистки старого файла.
+        }
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(_navigatorKey.currentState!.overlay!.context)
