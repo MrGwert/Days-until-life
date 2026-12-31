@@ -46,6 +46,26 @@ class PensionProfile {
     );
   }
 
+  PensionProfile copyWith({
+    PensionMode? mode,
+    DateTime? birthDate,
+    PensionGender? gender,
+    DateTime? pensionDate,
+    bool? customPensionDate,
+    int? notificationHour,
+    int? notificationMinute,
+  }) {
+    return PensionProfile(
+      mode: mode ?? this.mode,
+      birthDate: birthDate ?? this.birthDate,
+      gender: gender ?? this.gender,
+      pensionDate: pensionDate ?? this.pensionDate,
+      customPensionDate: customPensionDate ?? this.customPensionDate,
+      notificationHour: notificationHour ?? this.notificationHour,
+      notificationMinute: notificationMinute ?? this.notificationMinute,
+    );
+  }
+
   static String _dateString(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'
       '${date.month.toString().padLeft(2, '0')}-'
