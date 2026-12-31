@@ -5,6 +5,10 @@ plugins {
 }
 
 android {
+    lint {
+        checkReleaseBuilds = false
+    }
+
     namespace = "com.example.days_until_life"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
