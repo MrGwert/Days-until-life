@@ -258,10 +258,10 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
                   return ChoiceChip(
                     label: Text(item.label),
                     selected: _theme == item,
-                    onSelected: (_) {
+                    onSelected: (_) async {
                       setState(() => _theme = item);
                       setSheetState(() {});
-                      unawaited(_saveAppSettings());
+                      await _saveAppSettings();
                     },
                   );
                 }).toList(),
@@ -271,10 +271,10 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Лёгкая анимация'),
                 value: _animations,
-                onChanged: (value) {
+                onChanged: (value) async {
                   setState(() => _animations = value);
                   setSheetState(() {});
-                  unawaited(_saveAppSettings());
+                  await _saveAppSettings();
                 },
               ),
               const SizedBox(height: 8),
@@ -950,12 +950,17 @@ class _HomeScreenState extends State<HomeScreen>
     super.initState();
     _loadJokeData();
     WidgetsBinding.instance.addObserver(this);
-    _dayRefreshTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) {
-        if (mounted) setState(() {});
-      },
-    );
+    _scheduleDayRefresh();
+  }
+
+  void _scheduleDayRefresh() {
+    final now = DateTime.now();
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    _dayRefreshTimer = Timer(nextDay.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleDayRefresh();
+    });
   }
 
   @override
