@@ -13,6 +13,7 @@ import 'data/pension_profile_storage.dart';
 import 'data/joke.dart';
 import 'data/joke_repository.dart';
 import 'services/notification_service.dart';
+import 'screens/about_app_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -297,8 +298,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
             24 + MediaQuery.viewInsetsOf(context).bottom,
           ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -597,8 +597,7 @@ class _PensionProfileOverviewScreenState
   @override
   Widget build(BuildContext context) {
     final isWaiting = _profile.mode == PensionMode.waiting;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Мой профиль')),
+    return Scaffold(      appBar: AppBar(title: const Text('Мой профиль')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -897,8 +896,7 @@ class _PensionProfileScreenState extends State<PensionProfileScreen> {
 
       final notificationTime = await showTimePicker(
         context: context,
-        initialTime: _notificationTime,
-        helpText: 'Во сколько присылать ежедневное напоминание?',
+        initialTime: _notificationTime,        helpText: 'Во сколько присылать ежедневное напоминание?',
         cancelText: 'Отмена',
         confirmText: 'Выбрать время',
         builder: (context, child) => MediaQuery(
@@ -1197,8 +1195,7 @@ class _HomeScreenState extends State<HomeScreen>
               )
             : ListView.separated(
                 padding: const EdgeInsets.all(16),
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemCount: items.length,                separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, index) => Card(
                   child: ListTile(
                     title: Text(items[index]),
@@ -1460,8 +1457,14 @@ class _HomeScreenState extends State<HomeScreen>
           _openJokeList(liked: true);
         } else if (index == 1) {
           _openJokeList(liked: false);
+        } else if (index == 4) {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const AboutAppScreen(),
+            ),
+          );
         } else {
-          final names = ['Мои достижения', 'Поделиться приложением', 'О приложении'];
+          final names = ['Мои достижения', 'Поделиться приложением'];
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Раздел «${names[index - 2]}» будет добавлен следующим этапом')),
           );
