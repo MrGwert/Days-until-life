@@ -202,7 +202,7 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       scaffoldBackgroundColor: switch (_theme) {
         AppTheme.book => const Color(0xFFF5F0E3),
         AppTheme.matrix => const Color(0xFF050B07),
-        AppTheme.beach => Colors.transparent,
+        AppTheme.beach => const Color(0xFFF5F0E3),
         _ => null,
       },
       textTheme: appTextTheme,
@@ -284,6 +284,9 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       context: navigatorContext,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: _theme == AppTheme.beach
+          ? const Color(0xFFF5F0E3)
+          : null,
       sheetAnimationStyle: AnimationStyle.noAnimation,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => Padding(
