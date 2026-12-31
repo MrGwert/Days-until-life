@@ -222,7 +222,31 @@ class _DaysUntilLifeAppState extends State<DaysUntilLifeApp> {
       debugShowCheckedModeBanner: false,
       theme: _themeData,
       themeAnimationDuration: Duration.zero,
-      
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_theme == AppTheme.beach)
+            Positioned.fill(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _backgroundImagePath != null &&
+                          File(_backgroundImagePath!).existsSync()
+                      ? Image.file(
+                          File(_backgroundImagePath!),
+                          fit: BoxFit.cover,
+                        )
+                      : Image.asset(
+                          'assets/images/beach_background.webp',
+                          fit: BoxFit.cover,
+                        ),
+                  const ColoredBox(color: Color(0xA6F5F0E3)),
+                ],
+              ),
+            ),
+          child ?? const SizedBox.shrink(),
+        ],
+      ),
       home: !_profileLoaded
           ? const Scaffold(
               body: Center(child: CircularProgressIndicator()),
@@ -1308,25 +1332,6 @@ class _HomeScreenState extends State<HomeScreen>
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (_isBeach)
-                  Positioned.fill(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        widget.backgroundImagePath != null &&
-                                File(widget.backgroundImagePath!).existsSync()
-                            ? Image.file(
-                                File(widget.backgroundImagePath!),
-                                fit: BoxFit.cover,
-                              )
-                            : Image.asset(
-                                'assets/images/beach_background.webp',
-                                fit: BoxFit.cover,
-                              ),
-                        ColoredBox(color: Color(0xA6F5F0E3)),
-                      ],
-                    ),
-                  ),
                 Center(
                   child: Transform.translate(
                     offset: const Offset(0, -80),
