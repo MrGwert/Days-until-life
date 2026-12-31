@@ -1319,8 +1319,9 @@ class _HomeScreenState extends State<HomeScreen>
                                 File(widget.backgroundImagePath!),
                                 fit: BoxFit.cover,
                               )
-                            : const ColoredBox(
-                                color: Color(0xFFF5F0E3),
+                            : Image.asset(
+                                'assets/images/beach_background.webp',
+                                fit: BoxFit.cover,
                               ),
                         ColoredBox(color: Color(0xA6F5F0E3)),
                       ],
